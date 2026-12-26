@@ -47,3 +47,12 @@ pip install -r requirements_test.txt
 pytest
 ruff check .
 ```
+
+### Releases
+
+Every push to `main` is tested and, if everything passes, released as the next patch version: 0.2.1,
+0.2.2 and so on. HACS then offers it as an update. For a new minor or major version, set `version` in
+`custom_components/vesitili/manifest.json` to it, such as `0.3.0`. Otherwise leave it alone: the exact
+number is only written to the released files, not to `main`.
+
+To push without a release, put `[skip ci]` in the commit message. That skips the tests too.
