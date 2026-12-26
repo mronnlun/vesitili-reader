@@ -33,6 +33,8 @@ jobs:
           - homeassistant: "2025.11.0"
             python: "3.13"
             test-kit: "0.13.294"
+            # Its aiodns does not work with newer ones, and Home Assistant does not pin it
+            extra: "pycares<5"
           - homeassistant: "2026.10.4"
             python: "3.14"
             test-kit: "0.13.375"
@@ -50,7 +52,7 @@ jobs:
       - name: Install
         run: >
           pip install -r requirements_test.txt
-          "pytest-homeassistant-custom-component==${{ matrix.test-kit }}"
+          "pytest-homeassistant-custom-component==${{ matrix.test-kit }}" ${{ matrix.extra && format('"{0}"', matrix.extra) }}
           -c "https://raw.githubusercontent.com/home-assistant/core/${{ matrix.homeassistant }}/homeassistant/package_constraints.txt"
       - run: pytest --show-capture=no
 
