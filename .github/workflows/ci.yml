@@ -1,0 +1,91 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - run: pip install "$(grep '^ruff' requirements_test.txt)"
+      - run: ruff check .
+      - run: ruff format --check .
+
+  test:
+    name: test (Home Assistant ${{ matrix.homeassistant }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The oldest supported version, the same as in hacs.json
+          - homeassistant: "2025.11.0"
+            python: "3.13"
+            test-kit: "0.13.294"
+            # Its aiodns does not work with newer ones, and Home Assistant does not pin it
+            extra: "pycares<5"
+          - homeassistant: "2026.10.4"
+            python: "3.14"
+            test-kit: "0.13.375"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: |
+            requirements_test.txt
+            .github/workflows/ci.yml
+      - name: Install
+        run: >
+          pip install -r requirements_test.txt
+          "pytest-homeassistant-custom-component==${{ matrix.test-kit }}" ${{ matrix.extra && format('"{0}"', matrix.extra) }}
+          -c "https://raw.githubusercontent.com/home-assistant/core/${{ matrix.homeassistant }}/homeassistant/package_constraints.txt"
+      - run: pytest --show-capture=no
+
+  hassfest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: home-assistant/actions/hassfest@master
+
+  hacs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: hacs/action@main
+        with:
+          category: integration
+          # These only matter for HACS's default list and the logo
+          ignore: brands topics
+          comment: "false"
+
+  release:
+    if: github.event_name == 'push'
+    needs: [lint, test, hassfest, hacs]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: release
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/release.sh
