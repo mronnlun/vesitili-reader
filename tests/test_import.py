@@ -6,7 +6,12 @@ import pytest
 from homeassistant.components.energy.data import async_get_manager
 from homeassistant.components.energy.validate import async_validate
 from homeassistant.components.recorder import get_instance
-from homeassistant.components.recorder.statistics import list_statistic_ids, statistics_during_period
+from homeassistant.components.recorder.models import StatisticData, StatisticMeanType, StatisticMetaData
+from homeassistant.components.recorder.statistics import (
+    async_add_external_statistics,
+    list_statistic_ids,
+    statistics_during_period,
+)
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
@@ -147,7 +152,7 @@ async def test_old_history(ha, portal):
     # The old history is read once only
     portal.ranges.clear()
     await refresh(ha, entry)
-    assert portal.ranges[0][0] > date(2026, 12, 1)
+    assert portal.ranges[0][0] == TODAY - timedelta(days=30)
     assert await daily(ha) == days
 
 
@@ -232,3 +237,161 @@ async def test_energy_dashboard_accepts_the_water_statistic(ha, portal):
     await manager.async_update({"energy_sources": [source]})
     result = (await async_validate(ha)).as_dict()
     assert result["energy_sources"] == [[]]
+
+
+async def hourly(hass):
+    """Return {(day of month, hour): (usage, total)} for every stored row."""
+    result = await get_instance(hass).async_add_executor_job(
+        statistics_during_period,
+        hass,
+        datetime(2019, 1, 1, tzinfo=dt_util.UTC),
+        None,
+        {STATISTIC},
+        "hour",
+        None,
+        {"change", "sum"},
+    )
+    rows = {}
+    for row in result.get(STATISTIC, []):
+        start = dt_util.as_local(dt_util.utc_from_timestamp(row["start"]))
+        rows[start.replace(tzinfo=None)] = (round(row["change"], 3), round(row["sum"], 3))
+    return rows
+
+
+def used(rows, day):
+    """Return {hour: usage} of one day, without empty rows."""
+    return {start.hour: change for start, (change, _) in rows.items() if start.date() == day and change}
+
+
+def evenings(portal, value=0.4):
+    """Give every day but today a last reading at 19:37."""
+    for day, (_, first) in portal.readings.items():
+        if day < TODAY:
+            portal.last[day] = ("19:37:45", round(first + value, 3))
+
+
+async def store_old_layout(hass, portal, days):
+    """Store the rows version 0.1.0 wrote: one per day at midnight."""
+    zone = await dt_util.async_get_time_zone("Europe/Helsinki")
+    metadata = StatisticMetaData(
+        mean_type=StatisticMeanType.NONE,
+        has_sum=True,
+        name="Vaasan Vesi",
+        source="vesitili",
+        statistic_id=STATISTIC,
+        unit_class="volume",
+        unit_of_measurement="m³",
+    )
+    first = TODAY - timedelta(days=days)
+    base = portal.readings[first][1]
+    rows = []
+    for i in range(days):
+        day = first + timedelta(days=i)
+        reading = portal.readings[day + timedelta(days=1)][1]
+        rows.append(
+            StatisticData(
+                start=datetime(day.year, day.month, day.day, tzinfo=zone),
+                state=reading,
+                sum=round(reading - base, 3),
+            )
+        )
+    async_add_external_statistics(hass, metadata, rows)
+    await async_wait_recording_done(hass)
+
+
+async def test_past_days_have_two_blocks(ha, portal):
+    last_days(portal, 30)
+    evenings(portal)
+    await setup(ha)
+    rows = await hourly(ha)
+    assert used(rows, date(2026, 12, 24)) == {3: 0.4, 19: 0.1}
+    assert set((await daily(ha)).values()) == {0.5}
+
+
+async def test_today_gets_three_blocks_and_keeps_them(ha, portal, freezer):
+    last_days(portal, 30)
+    freezer.move_to("2026-12-26 10:00:00+00:00")
+    portal.latest = (datetime(2026, 12, 26, 11, 37, 45), 114.7)
+    entry = await setup(ha)
+    assert used(await hourly(ha), TODAY) == {3: 0.2}
+
+    freezer.move_to("2026-12-26 18:00:00+00:00")
+    portal.latest = (datetime(2026, 12, 26, 19, 37, 45), 115.0)
+    await refresh(ha, entry)
+    assert used(await hourly(ha), TODAY) == {3: 0.2, 11: 0.3}
+
+    # The portal no longer shows 11:37, also after Home Assistant has restarted
+    freezer.move_to("2026-12-27 04:00:00+00:00")
+    portal.last[TODAY] = ("19:37:45", 115.0)
+    portal.fill(date(2026, 12, 27), [115.1])
+    portal.latest = None
+    await ha.config_entries.async_reload(entry.entry_id)
+    await async_wait_recording_done(ha)
+    assert used(await hourly(ha), TODAY) == {3: 0.2, 11: 0.3, 19: 0.1}
+    assert (await daily(ha))[TODAY] == 0.6
+
+
+async def test_each_past_day_is_asked_for_once(ha, portal, freezer):
+    last_days(portal, 40)
+    evenings(portal)
+    entry = await setup(ha, history=True)
+    single = [start for start, end in portal.period_requests if start < TODAY]
+    assert single == [TODAY - timedelta(days=i) for i in range(30, 0, -1)]
+
+    portal.period_requests.clear()
+    await refresh(ha, entry)
+    await ha.config_entries.async_reload(entry.entry_id)
+    await async_wait_recording_done(ha)
+    assert {start for start, _ in portal.period_requests} == {TODAY}
+
+
+async def test_upgrade_splits_30_days_and_leaves_the_rest(ha, portal):
+    last_days(portal, 400)
+    evenings(portal)
+    portal.latest = (datetime(2026, 12, 26, 19, 37, 45), round(portal.readings[TODAY][1] + 0.2, 3))
+    await store_old_layout(ha, portal, 399)
+    days_before, rows_before = await daily(ha), await hourly(ha)
+    entry = await setup(ha)
+    days, rows = await daily(ha), await hourly(ha)
+
+    assert days == {**days_before, TODAY: 0.2}
+    split = datetime(2026, 11, 26)
+    assert {k: v for k, v in rows.items() if k < split} == {k: v for k, v in rows_before.items() if k < split}
+    for i in range(1, 31):
+        assert used(rows, TODAY - timedelta(days=i)) == {3: 0.4, 19: 0.1}
+    totals = [total for _, total in rows.values()]
+    assert totals == sorted(totals)
+
+    await refresh(ha, entry)
+    assert await hourly(ha) == rows
+
+
+async def test_removed_and_added_again_keeps_totals_of_split_days(ha, portal, freezer):
+    last_days(portal, 30)
+    freezer.move_to("2026-12-26 10:00:00+00:00")
+    portal.latest = (datetime(2026, 12, 26, 11, 37, 45), 114.7)
+    entry = await setup(ha)
+    freezer.move_to("2026-12-26 18:00:00+00:00")
+    portal.latest = (datetime(2026, 12, 26, 19, 37, 45), 115.0)
+    await refresh(ha, entry)
+    before = await daily(ha)
+    await ha.config_entries.async_remove(entry.entry_id)
+    await setup(ha)
+    # The 11:37 reading is gone, so its row must not keep any water of its own
+    assert used(await hourly(ha), TODAY) == {3: 0.5}
+    assert await daily(ha) == before
+
+
+async def test_interrupted_split_continues(ha, portal, freezer):
+    last_days(portal, 30)
+    evenings(portal)
+    portal.fail_period_after = 3
+    entry = await setup(ha)
+    assert entry.state is ConfigEntryState.SETUP_RETRY
+    portal.fail_period_after = None
+    done = len(portal.period_requests)
+    await ha.config_entries.async_reload(entry.entry_id)
+    await async_wait_recording_done(ha)
+    assert entry.state is ConfigEntryState.LOADED
+    assert not set(portal.period_requests[:3]) & set(portal.period_requests[done:-1])
+    assert set((await daily(ha)).values()) == {0.5}

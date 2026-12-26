@@ -20,12 +20,16 @@ class FakePortal:
     def __init__(self) -> None:
         self.readings: dict[date, tuple[str, float]] = {}
         self.latest: tuple[datetime, float] | None = None
+        # The last reading of a day. The portal never shows the ones between the first and the last.
+        self.last: dict[date, tuple[str, float]] = {}
+        self.period_requests: list[tuple[date, date]] = []
         self.meter_ids: dict[date, str] = {}
         self.payer_start: str | None = "19.05.2014"
         self.remote = True
         self.logins = 0
         self.ranges: list[tuple[date, date]] = []
         self.fail_with: int | None = None
+        self.fail_period_after: int | None = None
         self.challenge = ""
 
     def fill(self, start: date, values: list[float], time: str = "03:37:45") -> None:
@@ -141,16 +145,23 @@ class FakePortal:
 
     async def _period(self, request):
         self._check(request)
-        start, _ = self._range(request)
+        start, end = self._range(request)
+        if self.fail_period_after is not None and len(self.period_requests) >= self.fail_period_after:
+            raise web.HTTPServiceUnavailable()
+        self.period_requests.append((start, end))
         time, value = self.readings[start]
         rows = [{"readingDate": f"{start:%d.%m.%Y} {time}.317", "startReading": value, "endReading": None}]
-        if self.latest:
+        ends = [
+            (datetime.fromisoformat(f"{day} {time}"), value)
+            for day, (time, value) in self.last.items()
+            if start <= day <= end
+        ]
+        if self.latest and start <= self.latest[0].date() <= end:
+            ends.append(self.latest)
+        if ends:
+            time, value = max(ends)
             rows.append(
-                {
-                    "readingDate": f"{self.latest[0]:%d.%m.%Y %H:%M:%S}.700",
-                    "startReading": None,
-                    "endReading": self.latest[1],
-                }
+                {"readingDate": f"{time:%d.%m.%Y %H:%M:%S}.700", "startReading": None, "endReading": value}
             )
         return web.json_response({"dailyRemoteConsumptions": rows, "periodTotalConsumption": {}})
 
@@ -171,7 +182,7 @@ async def portal_url(portal, socket_enabled, aiohttp_server) -> str:
 
 
 @pytest.fixture
-def ha(recorder_mock, enable_custom_integrations, hass, portal_url, monkeypatch):
+def ha(recorder_mock, enable_custom_integrations, hass, hass_storage, portal_url, monkeypatch):
     """Home Assistant with a real in-memory recorder, talking to the fake portal."""
     import aiohttp
 

@@ -24,15 +24,17 @@ Open **Settings → Dashboards → Energy → Water consumption → Add water so
 
 ## How the numbers work
 
-- The portal gives one meter reading per day, usually from around 3:40 at night. A day's usage runs from
-  that reading to the next day's.
-- **Today** shows usage so far. The meter reports about every 8 hours, and the portal is checked every
-  3 hours. The day gets its final figure when the next day's first reading arrives.
+- The meter reports about every 8 hours, around 3:40, 11:40 and 19:40 (an hour later in summer). A day's
+  usage runs from its first reading to the next day's first, as in the portal.
+- **Up to three blocks a day.** Usage between two readings is shown at the hour of the first one. The
+  portal is checked every 3 hours, because it only shows the 11:40 reading until the next one arrives.
+- **Past days** have two blocks for the last 30 days, since the portal keeps each day's first and last
+  reading. Older days have one.
+- **Today** shows usage so far. The day gets its final figure when the next day's first reading arrives.
 - **Days without a reading** are left out. Their usage is added to the last day that has a reading, so
   the totals stay right.
-- **No duplicates.** Each date is stored once, and reading it again replaces it. If Home Assistant has
+- **No duplicates.** Each block is stored once, and reading it again replaces it. If Home Assistant has
   been off, the missed days are filled in at the next update.
-- Usage is stored per day, so the hourly view shows each day's water at midnight.
 
 There are also two sensors: the newest meter reading and when it was taken.
 

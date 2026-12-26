@@ -4,6 +4,7 @@ from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 
 from .coordinator import VesitiliConfigEntry, VesitiliCoordinator
+from .memory import ReadingMemory
 
 PLATFORMS = [Platform.SENSOR]
 
@@ -20,3 +21,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: VesitiliConfigEntry) -> 
 async def async_unload_entry(hass: HomeAssistant, entry: VesitiliConfigEntry) -> bool:
     """Unload one consumption place. Its statistics are kept."""
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: VesitiliConfigEntry) -> None:
+    """Delete the remembered readings."""
+    await ReadingMemory(hass, entry.entry_id).async_remove()
