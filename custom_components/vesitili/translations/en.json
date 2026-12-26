@@ -1,0 +1,62 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Vaasan Vesi",
+        "description": "Both numbers are on your water bill.",
+        "data": {
+          "customer_number": "Customer number",
+          "place_number": "Consumption place number",
+          "import_history": "Import old history"
+        },
+        "data_description": {
+          "import_history": "Reads everything the portal has, from 2020 at the earliest. Otherwise only the last 7 days are imported."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Sign in again",
+        "description": "The portal no longer accepts your numbers. Enter the customer number from your latest water bill.",
+        "data": {
+          "customer_number": "Customer number"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "The portal did not accept these numbers.",
+      "cannot_connect": "Could not read from the portal. Try again later.",
+      "no_remote_meter": "This consumption place has no remotely read meter."
+    },
+    "abort": {
+      "already_configured": "This consumption place is already set up.",
+      "reauth_successful": "You are signed in again."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Vaasan Vesi",
+        "data": {
+          "import_history": "Import old history"
+        },
+        "data_description": {
+          "import_history": "Reads everything the portal has, once. Days that are already stored are not duplicated."
+        }
+      }
+    }
+  },
+  "device": {
+    "water_meter": {
+      "name": "Water meter"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "meter_reading": {
+        "name": "Meter reading"
+      },
+      "last_reading": {
+        "name": "Last reading"
+      }
+    }
+  }
+}

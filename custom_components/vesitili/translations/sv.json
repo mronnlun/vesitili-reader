@@ -1,0 +1,62 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Vasa Vatten",
+        "description": "Båda numren finns på vattenräkningen.",
+        "data": {
+          "customer_number": "Kundnummer",
+          "place_number": "Förbrukningsplatsnummer",
+          "import_history": "Importera gammal historik"
+        },
+        "data_description": {
+          "import_history": "Läser allt som finns i tjänsten, tidigast från 2020. Annars importeras bara de senaste 7 dagarna."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Logga in igen",
+        "description": "Tjänsten godkänner inte längre dina nummer. Ange kundnumret från den senaste vattenräkningen.",
+        "data": {
+          "customer_number": "Kundnummer"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Tjänsten godkände inte numren.",
+      "cannot_connect": "Det gick inte att läsa från tjänsten. Försök igen senare.",
+      "no_remote_meter": "Förbrukningsplatsen har ingen fjärravläst mätare."
+    },
+    "abort": {
+      "already_configured": "Förbrukningsplatsen är redan tillagd.",
+      "reauth_successful": "Du är inloggad igen."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Vasa Vatten",
+        "data": {
+          "import_history": "Importera gammal historik"
+        },
+        "data_description": {
+          "import_history": "Läser allt som finns i tjänsten en gång. Dagar som redan är sparade dubbleras inte."
+        }
+      }
+    }
+  },
+  "device": {
+    "water_meter": {
+      "name": "Vattenmätare"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "meter_reading": {
+        "name": "Mätarställning"
+      },
+      "last_reading": {
+        "name": "Senaste avläsning"
+      }
+    }
+  }
+}

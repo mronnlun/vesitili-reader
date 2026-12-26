@@ -1,2 +1,47 @@
-# vesitili-reader
-Reads water consumption from Vesitili
+# Vesitili for Home Assistant
+
+Brings your water consumption from Vaasan Vesi's customer portal, [Vesitili](https://vesitili.fi/vaasa),
+into Home Assistant's Energy dashboard.
+
+You need Home Assistant 2025.11 or newer and a remotely read water meter. This is an unofficial
+integration and stops working if the portal changes.
+
+## Install
+
+1. In HACS, open **Custom repositories** and add `https://github.com/mronnlun/vesitili-reader` as an
+   **Integration**. Without HACS, copy `custom_components/vesitili` into your `config/custom_components`.
+2. Restart Home Assistant.
+3. Go to **Settings → Devices & services → Add integration → Vesitili**.
+4. Enter your customer number (*asiakasnumero*) and consumption place number (*käyttöpaikkanumero*).
+   Both are on your water bill.
+5. Choose whether to import old history. If you don't, the last 7 days are imported. You can also turn
+   this on later under **Configure**.
+
+## Add it to the Energy dashboard
+
+Open **Settings → Dashboards → Energy → Water consumption → Add water source** and pick
+**Vaasan Vesi** followed by your consumption place number.
+
+## How the numbers work
+
+- The portal gives one meter reading per day, usually from around 3:40 at night. A day's usage runs from
+  that reading to the next day's.
+- **Today** shows usage so far. The meter reports about every 8 hours, and the portal is checked every
+  3 hours. The day gets its final figure when the next day's first reading arrives.
+- **Days without a reading** are left out. Their usage is added to the last day that has a reading, so
+  the totals stay right.
+- **No duplicates.** Each date is stored once, and reading it again replaces it. If Home Assistant has
+  been off, the missed days are filled in at the next update.
+- Usage is stored per day, so the hourly view shows each day's water at midnight.
+
+There are also two sensors: the newest meter reading and when it was taken.
+
+## Develop
+
+The tests need Linux or WSL, because Home Assistant does not run on Windows.
+
+```sh
+pip install -r requirements_test.txt
+pytest
+ruff check .
+```

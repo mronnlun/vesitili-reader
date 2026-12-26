@@ -1,0 +1,62 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Vaasan Vesi",
+        "description": "Molemmat numerot löytyvät vesilaskusta.",
+        "data": {
+          "customer_number": "Asiakasnumero",
+          "place_number": "Käyttöpaikkanumero",
+          "import_history": "Tuo vanha historia"
+        },
+        "data_description": {
+          "import_history": "Lukee kaikki palvelussa olevat tiedot, aikaisintaan vuodesta 2020. Muuten tuodaan vain viimeiset 7 päivää."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Kirjaudu uudelleen",
+        "description": "Palvelu ei enää hyväksy numeroitasi. Anna uusimmassa vesilaskussa oleva asiakasnumero.",
+        "data": {
+          "customer_number": "Asiakasnumero"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Palvelu ei hyväksynyt näitä numeroita.",
+      "cannot_connect": "Palvelusta ei voitu lukea tietoja. Yritä myöhemmin uudelleen.",
+      "no_remote_meter": "Tällä käyttöpaikalla ei ole etäluettavaa mittaria."
+    },
+    "abort": {
+      "already_configured": "Tämä käyttöpaikka on jo lisätty.",
+      "reauth_successful": "Kirjautuminen onnistui."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Vaasan Vesi",
+        "data": {
+          "import_history": "Tuo vanha historia"
+        },
+        "data_description": {
+          "import_history": "Lukee kaikki palvelussa olevat tiedot kerran. Jo tallennettuja päiviä ei tuoda kahteen kertaan."
+        }
+      }
+    }
+  },
+  "device": {
+    "water_meter": {
+      "name": "Vesimittari"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "meter_reading": {
+        "name": "Mittarilukema"
+      },
+      "last_reading": {
+        "name": "Viimeisin lukema"
+      }
+    }
+  }
+}
